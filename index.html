@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Måløy FK | Trener Hub J13/14</title>
+    <style>
+        :root {
+            --pitch: #183a27; --pitch-light: #1e4530;
+            --blue: #004a99; --blue-glow: #3388ff;
+            --red: #d31a38; --gold: #ffcc00; --bg: #0a0a0a; --panel: #141414;
+        }
+        body { margin: 0; background: var(--bg); font-family: 'Segoe UI', system-ui, sans-serif; color: white; overflow: hidden; display: flex; flex-direction: column; height: 100vh; }
+        
+        /* --- NAVIGATION BAR --- */
+        #navbar {
+            background: linear-gradient(to right, #002244, var(--blue));
+            padding: 10px 20px; display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 3px solid var(--gold); z-index: 200; box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            flex-shrink: 0; 
+        }
+        .logo-area { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; letter-spacing: 1px; }
+        .nav-buttons { display: flex; gap: 10px; }
+        .nav-btn {
+            background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.2);
+            padding: 8px 15px; border-radius: 6px; font-weight: bold; cursor: pointer; transition: 0.2s;
+        }
+        .nav-btn:hover { background: rgba(255,255,255,0.2); }
+        .nav-btn.active { background: var(--gold); color: #000; border-color: var(--gold); }
+
+        /* --- CONTENT WRAPPERS --- */
+        .view-section { display: none; flex: 1; overflow-y: auto; position: relative; }
+        .view-section.active { display: flex; flex-direction: column; } 
+        
+        /* --- TEXT/GUIDE SECTIONS --- */
+        .content-container { max-width: 900px; margin: 30px auto; padding: 20px; width: 100%; box-sizing: border-box; }
+        .card { background: var(--panel); border: 1px solid #333; border-radius: 10px; padding: 20px; margin-bottom: 20px; border-left: 5px solid var(--blue); }
+        .card h2 { color: var(--gold); margin-top: 0; }
+        .card ul { line-height: 1.6; }
+        .card li { margin-bottom: 8px; }
+        
+        /* ROLE BOXES (TIL PRINSIPPER) */
+        .role-box { background: #1a1a1a; padding: 15px; border-radius: 8px; margin-bottom: 12px; border-left: 3px solid var(--blue); }
+        .role-box h3 { margin-top: 0; margin-bottom: 10px; color: white; }
+        .role-link { display: inline-block; margin-top: 5px; color: var(--gold); text-decoration: none; font-weight: bold; font-size: 14px; background: rgba(255,204,0,0.1); padding: 5px 10px; border-radius: 4px;}
+        .role-link:hover { background: rgba(255,204,0,0.2); }
+
+        /* --- INTERAKTIV UKEPLAN --- */
+        .week-detail { margin-bottom: 10px; border-radius: 8px; overflow: hidden; border: 1px solid #333; }
+        .week-summary { background: #003377; color: white; padding: 15px; cursor: pointer; font-weight: bold; display: flex; justify-content: space-between; align-items: center; transition: 0.2s; border-left: 4px solid var(--blue); }
+        .week-summary:hover { background: #004a99; }
+        .week-summary.matchday { background: var(--red); border-left-color: #ff4d4d; } 
+        .week-summary.restday { background: #222; border-left-color: #555; }
+        .week-content { padding: 15px; background: #1a1a1a; display: none; font-size: 0.95em; line-height: 1.6; border-top: 1px solid #333; color: #eee; }
+        .hospitering-text { color: var(--gold); font-weight: 600; margin-top: 8px; display: block; }
+        
+        /* DEN GODE ØKTA STYLING (Vises inni ukeplanen) */
+        .gode-okta { background: rgba(255,255,255,0.05); padding: 12px; border-radius: 6px; margin-top: 12px; border-left: 3px solid var(--blue-glow); }
+        .gode-okta h4 { margin: 0 0 8px 0; color: var(--blue-glow); text-transform: uppercase; font-size: 13px; letter-spacing: 0.5px; }
+        .gode-okta ul { margin: 0; padding-left: 20px; font-size: 0.95em; }
+
+        /* --- SIMULATOR STYLES --- */
+        #simulator-container { flex: 1; display: flex; flex-direction: column; position: relative; overflow: hidden; background: var(--bg); align-items: center; }
+        #ui-panel { position: absolute; top: 15px; left: 15px; z-index: 100; pointer-events: auto; background: rgba(20, 20, 20, 0.6); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); padding: 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 8px 32px rgba(0,0,0,0.3); display: flex; gap: 8px; }
+        .sim-btn { background: linear-gradient(135deg, #004a99, #003377); color: white; border: 1px solid rgba(255,255,255,0.2); padding: 8px 16px; border-radius: 6px; font-weight: 600; font-size: 13px; cursor: pointer; transition: all 0.2s ease; text-transform: uppercase; letter-spacing: 0.5px; }
+        .sim-btn.reset { background: linear-gradient(135deg, #444, #222); }
+        .sim-btn.freemode { background: linear-gradient(135deg, #333, #111); }
+        .sim-btn.freemode.active-free { background: var(--red); border-color: #ff4d4d; }
+        
+        #canvas-wrapper { flex: 1; display: flex; justify-content: center; align-items: center; width: 100%; overflow: hidden; }
+        canvas { touch-action: none; }
+        #infobox { background: rgba(20, 20, 20, 0.95); padding: 15px 20px; width: 100%; box-sizing: border-box; text-align: center; border-top: 4px solid var(--gold); pointer-events: none; font-size: 15px; line-height: 1.5; box-shadow: 0 -5px 20px rgba(0,0,0,0.5); flex-shrink: 0; }
+        .highlight { color: var(--gold); font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="navbar">
+    <div class="logo-area">
+        <span style="font-size: 24px;">⚽</span> MÅLØY FK TRENER-HUB
+    </div>
+    <div class="nav-buttons">
+        <button class="nav-btn active" onclick="switchTab('veileder')">Treningsveileder</button>
+        <button class="nav-btn" onclick="switchTab('prinsipper')">Prinsipper</button>
+        <button class="nav-btn" onclick="switchTab('simulator')">Taktikktavle</button>
+    </div>
+</div>
+
+<div id="view-veileder" class="view-section active">
+    <div class="content-container">
+        <h1 style="border-bottom: 2px solid var(--gold); padding-bottom: 10px;">Sesongplan J13/14</h1>
+        
+        <div class="card" style="border-left-color: var(--gold);">
+            <h2>🗓️ Ukesplan & Hospitering</h2>
+            <p style="color: #aaa; margin-bottom: 20px;"><small>Trykk på ukedagene under for å se detaljert innhold, tema og hospiteringslogistikk:</small></p>
+            
+            <div class="week-detail">
+                <div class="week-summary" onclick="toggle('mon')">MANDAG: Restitusjon & Samhandling (A2/F2) <span>+</span></div>
+                <div id="mon" class="week-content">
+                    <strong>Tema: Samhandling og relasjoner (LAV INTENSITET)</strong><br>
+                    Restitusjonsøkt etter kampdag. Vi jobber taktisk og bygger relasjoner med lav puls. Sikrer mestring for alle.<br><br>
+                    
+                    <strong>Eksempeløkter:</strong><br>
+                    <a href="https://tiim.no/okt/fra-prioriterte-rom-a2-til-komme-til-avslutning-a3-nr-2" target="_blank" style="color: var(--gold); text-decoration: none;">👉 A-fokus: Fra prioriterte rom (A2) til avslutning (A3)</a><br>
+                    <a href="https://tiim.no/okt/fra-hindre-tilgang-til-prioriterte-rom-f2-til-hindre-avslutning-f3-nr-2" target="_blank" style="color: var(--gold); text-decoration: none;">👉 F-fokus: Fra hindre tilgang (F2) til hindre avslutning (F3)</a><br><br>
+
+                    <div class="gode-okta">
+                        <h4>Struktur: Den gode økta (Lav intensitet)</h4>
+                        <ul>
+                            <li><b>Oppvarming (15m):</b> "Sjef i eget liv" (skadeforebyggende) + rolig ballmestring/tøyning.</li>
+                            <li><b>Del 1 (20m):</b> Shadow play (Taktisk forflytning av laget uten motstander).</li>
+                            <li><b>Del 2 (20m):</b> Rolig possessionspill med overtall (f.eks. med jokere) for samhandling.</li>
+                            <li><b>Del 3 (20m):</b> Fotballtennis eller presisjonsavslutninger (ikke full banespill).</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <div class="week-detail">
+                <div class="week-summary matchday" onclick="toggle('tue')">TIRSDAG: Taktikk & 9er Kamp (A1/F1) <span>+</span></div>
+                <div id="tue" class="week-content">
+                    <strong>Tema: Posisjonering og handlingsmønster</strong><br>
+                    Vi trener på hvor vi skal befinne oss og hvordan vi skal flytte oss sammen som lag.<br><br>
+
+                    <strong>Eksempeløkter:</strong><br>
+                    <a href="https://tiim.no/okt/fra-bearbeiding-a1-til-inn-i-prioriterte-rom-a2-nr-1" target="_blank" style="color: var(--gold); text-decoration: none;">👉 A-fokus: Fra bearbeiding (A1) til inn i prioriterte rom (A2)</a><br>
+                    <a href="https://tiim.no/okt/presse-lede-styre-f1-til-hindre-tilgang-til-prioriterte-rom-f2-nr-3" target="_blank" style="color: var(--gold); text-decoration: none;">👉 F-fokus: Presse, lede, styre (F1) til hindre tilgang (F2)</a><br><br>
+
+                    <span class="hospitering-text" style="color:var(--gold);">🔄 Hospitering: J12 hospiterer OPP til vår gruppe. Dette sikrer at vi alltid har nok spillere til gode økter.</span><br><br>
+                    <strong>Kamp:</strong> Kampdag for 9er-laget (2. laget).
+                    
+                    <div class="gode-okta">
+                        <h4>Struktur: Den gode økta</h4>
+                        <ul>
+                            <li><b>Oppvarming (15m):</b> Tett pressøvelse / "Gris i midten".</li>
+                            <li><b>Del 1 (20m):</b> Frispilling bakfra (A1) mot etablert press (F1).</li>
+                            <li><b>Del 2 (20m):</b> 9v9 eller 11v11 spill mot to mål med taktiske frys for å korrigere posisjoner.</li>
+                            <li><b>Del 3 (20m):</b> Kamp (for de som spiller 9er) eller fritt spill for resten.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <div class="week-detail">
+                <div class="week-summary restday" onclick="toggle('wed')">ONSDAG: Restitusjon <span>+</span></div>
+                <div id="wed" class="week-content">
+                    <strong>Tema: Hvile og kroppskontroll</strong><br>Lett egentrening, bevegelighet eller fullstendig hvile.
+                </div>
+            </div>
+
+            <div class="week-detail">
+                <div class="week-summary restday" onclick="toggle('thu')">TORSDAG: Skadeforebygging (Egentrening) <span>+</span></div>
+                <div id="thu" class="week-content">
+                    <strong>Tema: Skadefri og styrke</strong><br>
+                    Spillerne gjennomfører egentrening basert på NFF og Skadefri sine anbefalinger. Forskning viser at spillere som unngår skader i ungdomsårene, har størst sjanse for å bli gode!<br><br>
+                    
+                    <strong>🔗 Last ned treningsprogrammet her:</strong><br>
+                    <a href="https://skadefri.no/injury-prevention-programs---no2/fotball/pdf/" target="_blank" style="color: var(--gold); text-decoration: none; font-weight: bold;">👉 Skadefri Fotball (PDF)</a><br><br>
+
+                    <div class="gode-okta">
+                        <h4>Tips til Skadefri-økta:</h4>
+                        <ul>
+                            <li><b>3 hovedpilarer:</b> Økta bør alltid inneholde løpsøvelser, hopp- og landingsøvelser, og styrke.</li>
+                            <li><b>Kjernemuskulatur & bein:</b> Fokuser på bakside lår (f.eks. Nordic Hamstring), fremside lår (utfall/knebøy), lyske (Copenhagen Adduction) og mage/rygg (Planken).</li>
+                            <li><b>Forebygger vanlige skader:</b> Gjør du dette minsker du sjansen for typiske fotballskader i knær, ankler, lyske og hamstrings.</li>
+                            <li><b>Fokus på teknikk:</b> Pass alltid på at knærne peker rett over tærne når du lander etter et hopp!</li>
+                        </ul>
+                    </div>
+
+                    <span class="hospitering-text" style="color:#88eeff; margin-top:15px;">🔄 Hospitering: 4 av våre kretslagsspillere hospiterer OPP til J16.</span>
+                </div>
+            </div>
+
+            <div class="week-detail">
+                <div class="week-summary" onclick="toggle('fri')">FREDAG: Basis & Rolletrening (A3/F3) <span>+</span></div>
+                <div id="fri" class="week-content">
+                    <strong>Tema: Basiskunnskap og ferdigheter</strong><br>
+                    Intens trening med mye ballkontakt. Mengdetrening i posisjoner. Utnyttelse av rom og bueløp i A3.<br><br>
+                    
+                    <strong>Øvelser for Rolletrening:</strong><br>
+                    <a href="https://tiim.no/trenerskapt/okt/0289f9bc-9736-44aa-9a1b-ec692562d51e" target="_blank" style="color: var(--gold); text-decoration: none;">⚽ Spiss</a> | 
+                    <a href="https://tiim.no/trenerskapt/okt/f8e8eaf3-9a0f-466a-8f84-7456d5ba8212" target="_blank" style="color: var(--gold); text-decoration: none;">⚽ Ving/Kant</a> | 
+                    <a href="https://tiim.no/trenerskapt/okt/323c03ba-a63a-4e0c-b6bd-fbb6bd750e5e" target="_blank" style="color: var(--gold); text-decoration: none;">⚽ Midtbane</a> | 
+                    <a href="https://tiim.no/trenerskapt/okt/d4ebf2db-9562-4786-b660-456995e0d222" target="_blank" style="color: var(--gold); text-decoration: none;">⚽ Back</a> | 
+                    <a href="LIM_INN_STOPPER_LINK_HER" target="_blank" style="color: var(--gold); text-decoration: none;">⚽ Stopper</a> | 
+                    <a href="https://tiim.no/trenerskapt/okt/88d4bf16-767f-44c7-9248-6c491296024b" target="_blank" style="color: var(--gold); text-decoration: none;">⚽ Keeper</a><br><br>
+
+                    <div class="gode-okta">
+                        <h4>Struktur: Den gode økta</h4>
+                        <ul>
+                            <li><b>Oppvarming (15m):</b> Teknisk sirkel, ballmestring og smidighet.</li>
+                            <li><b>Del 1 (20m):</b> Posisjonsspesifikk stasjonstrening (Bruk Tiim-øvelsene lenket over).</li>
+                            <li><b>Del 2 (20m):</b> Avslutningstrening og innlegg (A3). Back/Kant kombinasjoner mot boksforsvar (F3).</li>
+                            <li><b>Del 3 (20m):</b> Turneringsspill på små baner. Høy intensitet og mange involveringer!</li>
+                        </ul>
+                    </div>
+                    
+                    <span class="hospitering-text" style="color:#88eeff; margin-top:15px;">🔄 Hospitering: Våre antatt sterkeste spillere hospiterer OPP til J16.</span>
+                </div>
+            </div>
+
+            <div class="week-detail">
+                <div class="week-summary restday" onclick="toggle('sat')">LØRDAG: Fri <span>+</span></div>
+                <div id="sat" class="week-content">Opplading til kamp. Riktig kosthold og hvile.</div>
+            </div>
+
+            <div class="week-detail">
+                <div class="week-summary matchday" onclick="toggle('sun')">SØNDAG: Kampdag 11er <span>+</span></div>
+                <div id="sun" class="week-content">
+                    <strong>Hovedfokus: Vår Spillmodell (1-4-3-3)</strong><br>Kampdag for 1. laget. Anvendelse av ukens taktiske temaer. Husk: Klubben er sjefen!
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="view-prinsipper" class="view-section">
+    <div class="content-container">
+        <h1 style="border-bottom: 2px solid var(--gold); padding-bottom: 10px;">Prinsipper Måløy FK j14</h1>
+        
+        <div class="card">
+            <h2>A-Fase (Vi har ball)</h2>
+            <p><strong>A1 (Frispilling):</strong> Stoppere skaper bredde. Backer skyver opp og legger seg litt høyere enn indreløperne. 6-eren (Ankeret) faller ned og setter i gang spillet. Målet er å lokke på oss press og spille forbi ledd.</p>
+            <p><strong>A2 (Bearbeiding):</strong> Vi skal spille oss inn i prioriterte rom. Vingene skal ligge klistret til krittet for å skape bredde. Indreløperne (8-ere) posisjonerer seg i halvrommene og bak motstanders midtbane.</p>
+            <p><strong>A3 (Gjennombrudd & Avslutning):</strong> Direkte og modige valg! Sentralt fyller indreløpere og motsatt ving inn i boksen for å skape overbelastning. Vi utnytter ledige rom med smarte buede løp.</p>
+        </div>
+        
+        <div class="card" style="border-left-color: var(--red);">
+            <h2>F-Fase (Motstander har ball)</h2>
+            <p><strong>F1 (Høyt press):</strong> <i>Presse, lede, styre.</i> Spissen (S) har hovedansvaret og setter tett press på forsvarsrekka for å tvinge frem feil. Resten av laget stenger av spillmuligheter.</p>
+            <p><strong>F2 (Hindre tilgang til prioriterte rom):</strong> Dynamisk soneforsvar. Kompakt blokk og korte avstander mellom oss! Hvis motstanderen angriper sentralt, støter 6-eren frem. Indreløperne sikrer rommet foran ankeret. Ingen klynger!</p>
+            <p><strong>F3 (Hindre avslutning):</strong> Lavt press og beskyttelse av eget mål. Nærmeste spiller støter tøft. Backer sikrer inn, men har alltid øyekontakt med "trussel-detektoren" (ledig ving motsatt). Spissen jager offside-linja for kontring.</p>
+        </div>
+
+        <div class="card" style="border-left-color: var(--gold);">
+            <h2>Roller i 1-4-3-3 (Veiledning)</h2>
+            <p style="color: #aaa; margin-bottom: 15px;">Detaljert taktisk instruks basert på Landslagsskolens prinsipper. Trykk på lenkene for å se øvelsene.</p>
+
+            <div class="role-box">
+                <h3>Spiss (S)</h3>
+                <ul>
+                    <li><strong>A-Fase:</strong> Ligge ekstremt høyt på offside-grensen. True bakrom. I A3 skal du stupe rett mot mål for å fullføre innlegg.</li>
+                    <li><strong>F-Fase:</strong> Lagets første forsvarer i F1. Lede an presset. I F3 (lavt press), skal du slippe det defensive og ligge igjen på offside-linja for kontring.</li>
+                </ul>
+                <a class="role-link" href="https://tiim.no/trenerskapt/okt/0289f9bc-9736-44aa-9a1b-ec692562d51e" target="_blank">👉 Tiim.no: Rolletrening Spiss</a>
+            </div>
+
+            <div class="role-box">
+                <h3>Ving / Kant (V)</h3>
+                <ul>
+                    <li><strong>A-Fase:</strong> Hold bredden limt på krittet (A1/A2)! Trekk inn mot midten med et buet løp mot bakre stolpe kun når angrepet kommer på motsatt side (A3).</li>
+                    <li><strong>F-Fase:</strong> Forskyver sammen med laget for å gjøre blokka kompakt (F2). Følg løp og lukk rom på din side hvis backen har støtt frem.</li>
+                </ul>
+                <a class="role-link" href="https://tiim.no/trenerskapt/okt/f8e8eaf3-9a0f-466a-8f84-7456d5ba8212" target="_blank">👉 Tiim.no: Rolletrening Ving/Kant</a>
+            </div>
+
+            <div class="role-box">
+                <h3>Indreløper (VSM/HSM - 8-ere)</h3>
+                <ul>
+                    <li><strong>A-Fase:</strong> Lagets motor! Søk halvrommene sentralt. Dropp ned for å være spillbar i A1. I A3: Ballside møter for 'cutback', motsatt stuper inn i feltet.</li>
+                    <li><strong>F-Fase:</strong> Fall aldri dypere enn ankeret! Steng rommet foran forsvarslinja (F2). Du skal operere på din egen side (H/V) for å unngå klynge i midten.</li>
+                </ul>
+                <a class="role-link" href="https://tiim.no/trenerskapt/okt/323c03ba-a63a-4e0c-b6bd-fbb6bd750e5e" target="_blank">👉 Tiim.no: Rolletrening Midtbane</a>
+            </div>
+
+            <div class="role-box">
+                <h3>Anker (6-er)</h3>
+                <ul>
+                    <li><strong>A-Fase:</strong> Hjernen i oppbyggingen (A1). Faller ned foran stoppere og vinkler spillet. Ligger som en trygg returstasjon bak 8-erne.</li>
+                    <li><strong>F-Fase:</strong> Sjefen i F2! Hvis motstander angriper rett foran vår 16-meter, er det du som støter ut for å bryte, mens indreløperne dekker bak deg.</li>
+                </ul>
+            </div>
+
+            <div class="role-box">
+                <h3>Back (VB / HB)</h3>
+                <ul>
+                    <li><strong>A-Fase:</strong> Skyv opp for å gi Ankeret trygge alternativer bredt i A1. Støtt opp bak vingen for å skape overtall på kanten i A3.</li>
+                    <li><strong>F-Fase:</strong> Sikkerhet først. Sikre inn bak stoppere i F3, men hold "Trusseldetektoren" aktivert – du må ha øyekontakt med og stenge av farlige kanter på din side!</li>
+                </ul>
+                <a class="role-link" href="https://tiim.no/trenerskapt/okt/d4ebf2db-9562-4786-b660-456995e0d222" target="_blank">👉 Tiim.no: Rolletrening Back</a>
+            </div>
+
+            <div class="role-box">
+                <h3>Midtstopper (VMS / HMS)</h3>
+                <ul>
+                    <li><strong>A-Fase:</strong> Gjør banen stor (bredt) i A1 for å sette i gang kontrollert. Evne til å passere motstanders press med gode pasninger.</li>
+                    <li><strong>F-Fase:</strong> Kjernen i blokken. Steng sentrum og rydd unna innlegg. Nærmeste stopper støter knallhardt ut i F3.</li>
+                </ul>
+                <a class="role-link" href="LIM_INN_STOPPER_LINK_HER" target="_blank">👉 Tiim.no: Rolletrening Midtstopper</a>
+            </div>
+
+            <div class="role-box">
+                <h3>Keeper (K)</h3>
+                <ul>
+                    <li><strong>A-Fase:</strong> Settes i gang med ro (A1). Bruk oversikt til å finne riktig løsning bakfra fremfor å bare klarere blindt.</li>
+                    <li><strong>F-Fase:</strong> Kommandér forsvarslinja! Fungerer som en ekstra utespiller for å feie unna baller i rommet bak forsvaret når vi står høyt.</li>
+                </ul>
+                <a class="role-link" href="https://tiim.no/trenerskapt/okt/88d4bf16-767f-44c7-9248-6c491296024b" target="_blank">👉 Tiim.no: Rolletrening Keeper</a>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<div id="view-simulator" class="view-section">
+    <div id="simulator-container">
+        <div id="ui-panel">
+            <button class="sim-btn" onclick="setMode(11)">11 mot 11</button>
+            <button class="sim-btn" onclick="setMode(9)">9 mot 9</button>
+            <button class="sim-btn reset" onclick="resetSim()">Nullstill</button>
+            <button class="sim-btn freemode" id="freeModeBtn" onclick="toggleFreeMode()">Fri Modus: AV</button>
+        </div>
+        
+        <div id="canvas-wrapper">
+            <canvas id="canvas"></canvas>
+        </div>
+
+        <div id="infobox">
+            <span class="highlight">TAKTISK TAVLE KLAR</span><br>
+            Dra en spiller for å gi dem ballen (⚽). Laget organiserer seg automatisk!
+        </div>
+    </div>
+</div>
+
+<script>
+/* --- TAB LOGIC & TOGGLE --- */
+function switchTab(tabId) {
+    document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+    document.getElementById('view-' + tabId).classList.add('active');
+    event.target.classList.add('active');
+    if (tabId === 'simulator') setTimeout(resize, 50);
+}
+
+function toggle(id) {
+    var x = document.getElementById(id);
+    var contents = document.querySelectorAll('.week-content');
+    contents.forEach(c => { if(c.id !== id) c.style.display = 'none'; });
+    x.style.display = (x.style.display === "block") ? "none" : "block";
+}
+
+/* --- SIMULATOR LOGIC (The perfected engine) --- */
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const info = document.getElementById('infobox');
+const container = document.getElementById('simulator-container');
+const canvasWrapper = document.getElementById('canvas-wrapper');
+
+let w, h, pW, pH, pX, pY;
+let players = [];
+let activePlayer = null;
+let lastBallOwner = null;
+let mode = 11;
+let freeMode = false;
+
+class Player {
+    constructor(id, team, role, rx, ry, label) {
+        this.id = id; this.team = team; this.role = role;
+        this.baseRx = rx; this.baseRy = ry; 
+        this.rx = rx; this.ry = ry;         
+        this.vx = 0; this.vy = 0;           
+        this.label = label;
+        this.x = 0; this.y = 0;
+        this.arrows = [];
+        this.radius = 15;
+    }
+
+    updateLogic(bx, by, ballTeam, presser, nearestRed, redDefLine, offsideLimitY) {
+        if (freeMode) {
+            this.vx = 0; this.vy = 0;
+            this.x = pX + (this.rx * pW);
+            this.y = pY + (this.ry * pH);
+            return;
+        }
+
+        if (activePlayer === this) { this.vx = 0; this.vy = 0; return; }
+        let tRx = this.baseRx; let tRy = this.baseRy;
+
+        if (this === lastBallOwner) {
+            tRx = this.baseRx; tRy = this.baseRy;
+        } else {
+            const isAttacking = (this.team === ballTeam);
+            const isBlue = (this.team === 'home');
+
+            if (isBlue) {
+                if (isAttacking) {
+                    tRx = this.baseRx + (bx - this.baseRx) * 0.4; 
+
+                    let isWideRight = bx > 0.75;
+                    let isWideLeft = bx < 0.25;
+
+                    if (this.role === 'SP') {
+                        tRx = 0.5; 
+                        tRy = offsideLimitY + 0.02; 
+                    }
+                    else if (this.role === 'V') {
+                        const isRight = this.baseRx > 0.5;
+                        if (by < 0.35) { 
+                            if (isRight) {
+                                if (isWideRight) { tRx = 0.90; tRy = Math.max(0.05, by); } 
+                                else { tRx = 0.70; tRy = 0.10; } 
+                            } else {
+                                if (isWideLeft) { tRx = 0.10; tRy = Math.max(0.05, by); } 
+                                else { tRx = 0.30; tRy = 0.10; } 
+                            }
+                        } else {
+                            tRx = isRight ? 0.90 : 0.10; 
+                            tRy = Math.max(0.15, offsideLimitY + 0.05); 
+                        }
+                    }
+                    else if (this.role === 'I') {
+                        const isRight = this.baseRx > 0.5;
+                        if (by < 0.35) { 
+                            if (isRight) {
+                                if (isWideRight) { tRx = 0.75; tRy = by + 0.12; } 
+                                else { tRx = 0.60; tRy = Math.max(0.12, by + 0.08); } 
+                            } else {
+                                if (isWideLeft) { tRx = 0.25; tRy = by + 0.12; } 
+                                else { tRx = 0.40; tRy = Math.max(0.12, by + 0.08); } 
+                            }
+                        } else {
+                            tRx = isRight ? Math.max(0.55, Math.min(0.75, tRx)) : Math.max(0.25, Math.min(0.45, tRx));
+                            let pocketY = Math.min(0.65, by - 0.15); 
+                            tRy = Math.max(offsideLimitY + 0.12, pocketY); 
+                        }
+                    }
+                    else if (this.role === 'A') {
+                        tRx = Math.max(0.35, Math.min(0.65, bx)); 
+                        if (by < 0.35) tRy = 0.35; 
+                        else tRy = Math.max(0.25, Math.min(0.7, by + 0.12)); 
+                    }
+                    else if (this.role === 'B') {
+                        if (lastBallOwner && lastBallOwner.role === 'A') {
+                            tRy = Math.min(0.85, lastBallOwner.ry + 0.10); 
+                            tRx = this.baseRx < 0.5 ? 0.08 : 0.92;
+                        } else {
+                            tRx = this.baseRx < 0.5 ? 0.12 : 0.88; 
+                            tRy = Math.max(0.35, Math.min(0.75, by + 0.18)); 
+                        }
+                    }
+                    else if (this.role === 'S') {
+                        tRx = this.baseRx < 0.5 ? 0.35 : 0.65;
+                        tRy = Math.max(0.55, Math.min(0.85, by + 0.25));
+                    }
+
+                    if (this.role !== 'K') {
+                        tRy = Math.max(tRy, offsideLimitY + 0.015);
+                    }
+
+                } else {
+                    // --- MÅLØY FORSVARER ---
+                    if (this === presser) {
+                        tRx = bx; tRy = by + 0.04; 
+                    } else {
+                        let shiftX = (bx - 0.5) * 0.3; 
+
+                        if (this.role === 'V') {
+                            tRy = Math.min(0.55, this.baseRy + (by - this.baseRy) * 0.6);
+                            tRx = this.baseRx + shiftX;
+                        }
+                        else if (this.role === 'I') {
+                            tRy = Math.max(0.45, Math.min(0.70, by + 0.15)); 
+                            const isLeft = this.baseRx < 0.5;
+                            if (isLeft) {
+                                tRx = Math.max(0.15, Math.min(0.48, bx - 0.12)); 
+                            } else {
+                                tRx = Math.min(0.85, Math.max(0.52, bx + 0.12)); 
+                            }
+                        }
+                        else if (this.role === 'SP') {
+                            tRx = 0.5 + shiftX; 
+                            tRy = Math.max(0.15, redDefLine + 0.03); 
+                        }
+                        else if (this.role === 'A') {
+                            tRx = 0.5 + shiftX; 
+                            let stoppers = players.filter(p => p.team === 'home' && p.role === 'S');
+                            let deepestStopperY = stoppers.length > 0 ? Math.max(...stoppers.map(s => s.ry)) : 0.85;
+                            tRy = Math.min(Math.max(0.4, by + 0.15), deepestStopperY - 0.04); 
+                        }
+                        else if (this.role === 'S' || this.role === 'B') {
+                            tRx = this.baseRx + shiftX;
+                            tRy = Math.max(0.65, Math.min(0.85, by + 0.20));
+
+                            if (presser && presser.role === 'S' && this.role === 'B') {
+                                if ((presser.label === 'VMS' && this.label === 'VB') || (presser.label === 'HMS' && this.label === 'HB')) {
+                                    tRx = this.baseRx + (0.5 - this.baseRx) * 0.3; 
+                                    tRy = presser.ry + 0.05; 
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                // RØD AI
+                if (isAttacking) { 
+                    tRx = this.baseRx + (bx - 0.5) * 0.3; 
+                    tRy = this.baseRy + (by - this.baseRy) * 0.3; 
+                } else { 
+                    if (this === nearestRed && Math.hypot(this.rx - bx, this.ry - by) < 0.25 && this.role !== 'K') {
+                        tRx = bx; tRy = by - 0.04; 
+                    } else {
+                        tRx = this.baseRx + (bx - 0.5) * 0.4; 
+                        tRy = this.baseRy + (by - this.baseRy) * 0.5; 
+                    }
+                }
+            }
+
+            if (this.role === 'K') {
+                tRx = 0.5 + (bx - 0.5) * 0.3; 
+                tRy = this.team === 'home' ? Math.max(0.75, by + 0.35) : Math.min(0.25, by - 0.35);
+            }
+        }
+
+        // Anti-klynging
+        players.forEach(p => {
+            if (p === this) return;
+            if (Math.hypot(this.rx - p.rx, this.ry - p.ry) < 0.05) {
+                if (this === lastBallOwner) return; 
+                tRx += (this.rx - p.rx) * 0.03; tRy += (this.ry - p.ry) * 0.03;
+            }
+        });
+
+        // Bevegelse (Mykere for å unngå hopping)
+        this.vx += (tRx - this.rx) * 0.02; this.vy += (tRy - this.ry) * 0.02;
+        this.vx *= 0.85; this.vy *= 0.85;
+        this.rx += this.vx; this.ry += this.vy;
+        
+        // Jernlåser
+        if (this.role === 'A') {
+            this.rx = Math.max(0.35, Math.min(0.65, this.rx));
+            let stoppers = players.filter(p => p.team === 'home' && p.role === 'S');
+            let dY = stoppers.length > 0 ? Math.max(...stoppers.map(s => s.ry)) : 0.85;
+            this.ry = Math.max(0.25, Math.min(dY - 0.03, this.ry));
+        }
+        if (this.role === 'K') {
+            this.ry = this.team === 'home' ? Math.max(0.75, Math.min(0.98, this.ry)) : Math.max(0.02, Math.min(0.25, this.ry));
+            this.rx = Math.max(0.2, Math.min(0.8, this.rx));
+        }
+
+        this.rx = Math.max(0.02, Math.min(0.98, this.rx));
+        this.ry = Math.max(0.02, Math.min(0.98, this.ry));
+        this.x = pX + (this.rx * pW); this.y = pY + (this.ry * pH);
+    }
+
+    draw() {
+        this.arrows.forEach(a => {
+            if (a.curve) drawCurvedArrow(this.x, this.y, a.tx, a.ty, a.curve, a.color);
+            else drawArrow(this.x, this.y, a.tx, a.ty, a.color);
+        });
+
+        ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 4;
+        const color = this.team === 'home' ? '#004a99' : '#d31a38';
+        const glow = this.team === 'home' ? '#3388ff' : '#ff4d4d';
+
+        const grad = ctx.createRadialGradient(this.x-4, this.y-4, 2, this.x, this.y, this.radius);
+        grad.addColorStop(0, glow); grad.addColorStop(0.5, color); grad.addColorStop(1, '#000');
+
+        ctx.beginPath(); ctx.arc(this.x, this.y, this.radius, 0, Math.PI*2);
+        ctx.fillStyle = grad; ctx.fill();
+
+        ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; 
+        const hasBall = (activePlayer === this) || (!activePlayer && lastBallOwner === this);
+        ctx.strokeStyle = hasBall ? '#ffcc00' : 'rgba(255,255,255,0.4)';
+        ctx.lineWidth = hasBall ? 3 : 1.5; ctx.stroke();
+        
+        ctx.fillStyle = "white"; ctx.font = "bold 12px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(hasBall ? "⚽" : this.label, this.x, this.y);
+    }
+}
+
+// STANDARD PIL
+function drawArrow(fx, fy, tx, ty, color = "#ffcc00") {
+    const head = 12; const angle = Math.atan2(ty - fy, tx - fx);
+    tx -= Math.cos(angle) * 15; ty -= Math.sin(angle) * 15;
+    ctx.strokeStyle = color; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(tx, ty); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(tx, ty);
+    ctx.lineTo(tx-head*Math.cos(angle-Math.PI/7), ty-head*Math.sin(angle-Math.PI/7));
+    ctx.lineTo(tx-head*Math.cos(angle+Math.PI/7), ty-head*Math.sin(angle+Math.PI/7));
+    ctx.fillStyle = color; ctx.fill();
+}
+
+// BUET PIL 
+function drawCurvedArrow(fx, fy, tx, ty, curveOffset, color = "#ffcc00") {
+    const head = 12; 
+    const angle = Math.atan2(ty - fy, tx - fx);
+    
+    const mx = (fx + tx) / 2;
+    const my = (fy + ty) / 2;
+    const cx = mx - Math.sin(angle) * curveOffset;
+    const cy = my + Math.cos(angle) * curveOffset;
+
+    const endAngle = Math.atan2(ty - cy, tx - cx);
+    const targetX = tx - Math.cos(endAngle) * 15;
+    const targetY = ty - Math.sin(endAngle) * 15;
+
+    ctx.strokeStyle = color; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(fx, fy);
+    ctx.quadraticCurveTo(cx, cy, targetX, targetY);
+    ctx.stroke();
+
+    ctx.beginPath(); ctx.moveTo(targetX, targetY);
+    ctx.lineTo(targetX - head * Math.cos(endAngle - Math.PI/7), targetY - head * Math.sin(endAngle - Math.PI/7));
+    ctx.lineTo(targetX - head * Math.cos(endAngle + Math.PI/7), targetY - head * Math.sin(endAngle + Math.PI/7));
+    ctx.fillStyle = color; ctx.fill();
+}
+
+function init() {
+    players = [];
+    addP('home','K',0.5,0.95,'K');
+    addP('home','B',0.1,0.8,'VB'); addP('home','S',0.35,0.85,'VMS'); addP('home','S',0.65,0.85,'HMS'); addP('home','B',0.9,0.8,'HB');
+    addP('home','A',0.5,0.65,'6');
+    if(mode === 11) {
+        addP('home','I',0.3,0.55,'VSM'); addP('home','I',0.7,0.55,'HSM');
+        addP('home','V',0.12,0.35,'V'); addP('home','V',0.88,0.35,'V');
+    } else {
+        addP('home','V',0.2,0.42,'V'); addP('home','V',0.8,0.42,'V');
+    }
+    addP('home','SP',0.5,0.25,'S');
+
+    addP('away','K',0.5,0.05,'K');
+    const cols = mode === 11 ? [0.15, 0.35, 0.65, 0.85] : [0.2, 0.5, 0.8];
+    cols.forEach(x => addP('away','R', x, 0.2, 'R')); 
+    cols.forEach(x => addP('away','R', x, 0.4, 'R')); 
+    addP('away','SP',0.4, 0.55, 'R'); addP('away','SP',0.6, 0.55, 'R');
+    
+    lastBallOwner = players.find(p => p.role === 'A'); 
+    
+    players.forEach(p => { p.rx = p.baseRx; p.ry = p.baseRy; p.vx = 0; p.vy = 0; });
+}
+
+function addP(t,r,x,y,l) { players.push(new Player(players.length, t, r, x, y, l)); }
+
+function drawPitch() {
+    ctx.clearRect(0,0,w,h);
+    for(let i=0; i<12; i++) {
+        ctx.fillStyle = i%2===0 ? "#183a27" : "#1e4530"; ctx.fillRect(pX, pY + (i*pH/12), pW, pH/12);
+    }
+    ctx.strokeStyle = "rgba(255,255,255,0.6)"; ctx.lineWidth = 2.5;
+    ctx.strokeRect(pX, pY, pW, pH); 
+    ctx.beginPath(); ctx.moveTo(pX, pY+pH/2); ctx.lineTo(pX+pW, pY+pH/2); ctx.stroke(); 
+    ctx.beginPath(); ctx.arc(pX+pW/2, pY+pH/2, pW*0.15, 0, Math.PI*2); ctx.stroke(); 
+    const box = (y, mult) => {
+        ctx.strokeRect(pX+pW*0.2, y, pW*0.6, pH*0.16*mult); 
+        ctx.strokeRect(pX+pW*0.38, y, pW*0.24, pH*0.06*mult); 
+    }
+    box(pY, 1); box(pY+pH, -1);
+}
+
+function getBluePresser(ball) {
+    let blues = players.filter(p => p.team === 'home' && p.role !== 'K');
+    if (ball.ry > 0.6) blues = blues.filter(p => p.role !== 'V'); 
+    if (ball.ry > 0.45) blues = blues.filter(p => p.role !== 'SP'); 
+    
+    if (ball.ry > 0.55 && ball.rx > 0.25 && ball.rx < 0.75) {
+        blues = blues.filter(p => p.role !== 'I');
+    }
+
+    if (ball.ry < 0.40) {
+        blues = blues.filter(p => p.role === 'SP'); 
+    }
+    
+    let nearest = blues.reduce((prev, curr) => Math.hypot(curr.rx - ball.rx, curr.ry - ball.ry) < Math.hypot(prev.rx - ball.rx, prev.ry - ball.ry) ? curr : prev);
+    if (ball.ry > 0.7 && ball.rx > 0.35 && ball.rx < 0.65) {
+        let stoppers = blues.filter(p => p.role === 'S');
+        if (stoppers.length > 0) nearest = stoppers.reduce((prev, curr) => Math.hypot(curr.rx - ball.rx, curr.ry - ball.ry) < Math.hypot(prev.rx - ball.rx, prev.ry - ball.ry) ? curr : prev);
+    }
+    return nearest;
+}
+
+function analyzeTactics() {
+    players.forEach(p => p.arrows = []);
+    if (!lastBallOwner || freeMode) return;
+    const b = lastBallOwner;
+
+    if (b.team === 'home') {
+        if (b.ry > 0.65) {
+            info.innerHTML = "<span class='highlight'>A1 FRISPILLING</span><br>Ankeret styrer. Backene gir støtte og vi lokker på press for å spille forbi ledd.";
+            players.filter(p => p.team === 'home' && p.role === 'B').forEach(p => p.arrows.push({tx: p.x, ty: p.y - 40, color: '#ffcc00'}));
+            if (b.role !== 'A') {
+                players.filter(p => p.team === 'home' && p.role === 'A').forEach(p => p.arrows.push({tx: p.x, ty: p.y - 20, color: '#ffcc00'}));
+            }
+        } else if (b.ry > 0.35) {
+            info.innerHTML = "<span class='highlight'>A2 BEARBEIDING</span><br>Finn prioriterte rom! Kanter holder bredde, mens indreløpere truer mellomrommet.";
+        } else {
+            let isWideRight = b.rx > 0.75;
+            let isWideLeft = b.rx < 0.25;
+            let isCentral = !isWideRight && !isWideLeft;
+
+            if (isCentral) {
+                info.innerHTML = "<span class='highlight'>A3 GJENNOMBRUDD & AVSLUTNING</span><br>Stort trykk i boks! Modige valg, bueløp og direkte spill for å score mål.";
+            } else {
+                info.innerHTML = "<span class='highlight'>A3 GJENNOMBRUDD (KANT)</span><br>Stort trykk i boks! Ballside-indreløper møter for cutback, motsatt stuper inn.";
+            }
+
+            players.filter(p => p.team === 'home' && p.role === 'SP').forEach(p => {
+                p.arrows.push({tx: pX + pW*0.5, ty: pY + pH*0.08, color: '#ffcc00'});
+            });
+            
+            players.filter(p => p.team === 'home' && p.role === 'I').forEach(p => {
+                const isRight8 = p.baseRx > 0.5;
+                if (isCentral) {
+                    p.arrows.push({tx: pX + pW*(isRight8 ? 0.60 : 0.40), ty: pY + pH*0.12, color: '#ffcc00', curve: isRight8 ? 30 : -30});
+                } else {
+                    if ((isRight8 && isWideRight) || (!isRight8 && isWideLeft)) {
+                        p.arrows.push({tx: pX + pW*(isRight8 ? 0.75 : 0.25), ty: pY + pH*b.ry, color: '#ffcc00'}); 
+                    } else {
+                        p.arrows.push({tx: pX + pW*(isRight8 ? 0.60 : 0.40), ty: pY + pH*0.12, color: '#ffcc00', curve: isRight8 ? 30 : -30});
+                    }
+                }
+            });
+
+            players.filter(p => p.team === 'home' && p.role === 'V').forEach(p => {
+                let isRightWing = p.baseRx > 0.5;
+                if ((isRightWing && isWideRight) || (!isRightWing && isWideLeft)) {
+                    p.arrows.push({tx: p.x, ty: pY + pH*Math.max(0.05, b.ry - 0.1), color: '#ffcc00'});
+                } else {
+                    p.arrows.push({tx: pX + pW*(isRightWing ? 0.70 : 0.30), ty: pY + pH*0.10, color: '#ffcc00', curve: isRightWing ? 30 : -30});
+                }
+            });
+        }
+    } else {
+        let presser = getBluePresser(b);
+        let pressRole = presser.role === 'I' ? "Indreløper" : (presser.role === 'A' ? "Ankeret (6)" : presser.label);
+        
+        if (b.ry < 0.35) {
+            info.innerHTML = `<span class='highlight'>F1 HØYT PRESS (Presse, lede, styre)</span><br>${pressRole} går i tett press! Lede bort fra midten og fremtving feil.`;
+        } else if (b.ry >= 0.35 && b.ry < 0.65) {
+            info.innerHTML = `<span class='highlight'>F2 HINDRE TILGANG</span><br>Kompakt blokk! Steng midten. Indreløpere sikrer rommet foran ankeret.`;
+        } else {
+            info.innerHTML = `<span class='highlight'>F3 HINDRE AVSLUTNING</span><br>Beskytt eget mål! Nærmeste mann i press, resten markerer og rydder unna i feltet.`;
+        }
+        
+        presser.arrows.push({tx: b.x, ty: b.y, color: '#ff3333'}); 
+        
+        if (presser.role !== 'I') {
+             players.filter(p => p.team === 'home' && p.role === 'I').forEach(p => {
+                const isLeft = p.baseRx < 0.5;
+                if (((isLeft && b.rx < 0.5) || (!isLeft && b.rx >= 0.5)) && b.ry > 0.4) {
+                     p.arrows.push({tx: b.x, ty: b.y + 15, color: '#ffcc00'});
+                }
+            });
+        }
+        
+        let coverBack = null;
+        if (presser.role === 'S') {
+            coverBack = players.find(p => p.team === 'home' && p.role === 'B' && ((presser.label === 'VMS' && p.label === 'VB') || (presser.label === 'HMS' && p.label === 'HB')));
+            if (coverBack) coverBack.arrows.push({tx: coverBack.x + (coverBack.rx < 0.5 ? 40 : -40), ty: coverBack.y + 30, color: '#ffcc00'});
+        }
+
+        players.filter(p => p.team === 'home' && p.role === 'B').forEach(back => {
+            if (back === coverBack) return; 
+            
+            let isLeftBack = back.label === 'VB';
+            let sideReds = players.filter(r => r.team === 'away' && r.role !== 'K' && r !== b && ((isLeftBack && r.rx < 0.5) || (!isLeftBack && r.rx > 0.5)));
+            
+            if (sideReds.length > 0) {
+                let nearestRed = sideReds.reduce((prev, curr) => Math.hypot(back.rx - curr.rx, back.ry - curr.ry) < Math.hypot(back.rx - prev.rx, back.ry - prev.ry) ? curr : prev);
+                if (Math.hypot(back.rx - nearestRed.rx, back.ry - nearestRed.ry) < 0.4) {
+                    back.arrows.push({tx: nearestRed.x, ty: nearestRed.y + 20, color: '#ffcc00'});
+                }
+            }
+        });
+    }
+}
+
+function engine() {
+    drawPitch();
+    let bx = activePlayer ? activePlayer.rx : (lastBallOwner ? lastBallOwner.rx : 0.5);
+    let by = activePlayer ? activePlayer.ry : (lastBallOwner ? lastBallOwner.ry : 0.5);
+    let bt = activePlayer ? activePlayer.team : (lastBallOwner ? lastBallOwner.team : 'home');
+
+    let awayYArr = players.filter(p => p.team === 'away' && p.role !== 'K').map(p => p.ry).sort((a,b) => a - b);
+    let redDefLineY = awayYArr.length > 1 ? awayYArr[1] : 0.05;
+    let blueOffsideLimitY = Math.min(by, redDefLineY);
+    
+    let nearestRed = players.filter(p => p.team === 'away' && p.role !== 'K').reduce((prev, curr) => Math.hypot(curr.rx - bx, curr.ry - by) < Math.hypot(prev.rx - bx, prev.ry - by) ? curr : prev);
+    let presserBlue = getBluePresser({rx: bx, ry: by});
+
+    players.forEach(p => { p.updateLogic(bx, by, bt, presserBlue, nearestRed, redDefLineY, blueOffsideLimitY); p.draw(); });
+    requestAnimationFrame(engine);
+}
+
+function handleInput(e) {
+    const rect = canvas.getBoundingClientRect();
+    const x = (e.clientX || (e.touches ? e.touches[0].clientX : 0)) - rect.left;
+    const y = (e.clientY || (e.touches ? e.touches[0].clientY : 0)) - rect.top;
+
+    if (e.type === 'mousedown' || e.type === 'touchstart') {
+        players.forEach(p => { if (Math.hypot(x-p.x, y-p.y) < 35) activePlayer = p; });
+        if (activePlayer) { 
+            players.forEach(p => p.arrows = []); 
+            lastBallOwner = activePlayer; 
+        }
+    } else if (activePlayer && (e.type === 'mousemove' || e.type === 'touchmove')) {
+        activePlayer.rx = Math.max(0.02, Math.min(0.98, (x - pX) / pW));
+        activePlayer.ry = Math.max(0.02, Math.min(0.98, (y - pY) / pH));
+        activePlayer.x = pX + (activePlayer.rx * pW);
+        activePlayer.y = pY + (activePlayer.ry * pH);
+        if(!freeMode) lastBallOwner = activePlayer;
+    }
+    if (e.type === 'mouseup' || e.type === 'touchend') {
+        if (activePlayer) {
+            activePlayer.baseRx = activePlayer.rx;
+            activePlayer.baseRy = activePlayer.ry;
+            if(!freeMode) analyzeTactics();
+        }
+        activePlayer = null;
+    }
+}
+
+function resize() {
+    w = canvasWrapper.clientWidth; 
+    h = canvasWrapper.clientHeight; 
+    canvas.width = w; canvas.height = h;
+    
+    pH = Math.min(h * 0.9, w * 1.5); 
+    pW = pH * 0.65; 
+    
+    pX = (w - pW) / 2; 
+    pY = (h - pH) / 2; 
+    
+    if (players.length === 0) {
+        init();
+    } else {
+        players.forEach(p => {
+             p.x = pX + (p.rx * pW);
+             p.y = pY + (p.ry * pH);
+        });
+    }
+    
+    if(lastBallOwner && !freeMode) analyzeTactics();
+}
+
+function toggleFreeMode() {
+    freeMode = !freeMode;
+    let btn = document.getElementById('freeModeBtn');
+    if (freeMode) {
+        btn.innerHTML = 'Fri Modus: PÅ';
+        btn.classList.add('active-free');
+        players.forEach(p => p.arrows = []);
+        info.innerHTML = "<span class='highlight'>FRI MODUS PÅ</span><br>Auto-bevegelse er deaktivert. Dra og plasser alle spillerne akkurat slik du vil.";
+    } else {
+        btn.innerHTML = 'Fri Modus: AV';
+        btn.classList.remove('active-free');
+        resetSim();
+    }
+}
+
+window.addEventListener('resize', () => { 
+    if(document.getElementById('view-simulator').classList.contains('active')) { resize(); }
+});
+
+['mousedown','mousemove','mouseup','touchstart','touchmove','touchend'].forEach(evt => {
+    canvas.addEventListener(evt, handleInput, {passive: false});
+});
+
+function setMode(m) { mode = m; init(); resize(); info.innerHTML = `<span class='highlight'>MODUS ENDRET TIL ${m}ER</span><br>Dra en spiller for å starte.`; }
+function resetSim() { activePlayer = null; if(freeMode) toggleFreeMode(); else { init(); resize(); info.innerHTML = "<span class='highlight'>NULLSTILT</span><br>Laget organiserer seg automatisk etter ballen."; } }
+
+// Start
+init();
+resize(); 
+engine();
+</script>
+</body>
+</html>
